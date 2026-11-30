@@ -4,7 +4,9 @@ pub mod minimal;
 mod primitives;
 pub mod summary;
 
-pub use primitives::{Bool, Bool32, DeString, LenString, LenString16, MyNullString};
+pub use primitives::{
+    Bool, Bool32, DeString, LenPrefixedString, LenString, LenString16, LengthPrefix, MyNullString,
+};
 
 use binrw::helpers::until_eof;
 use binrw::io::{BufReader, Cursor, SeekFrom, TakeSeekExt};
