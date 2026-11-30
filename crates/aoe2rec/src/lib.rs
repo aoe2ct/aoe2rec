@@ -402,7 +402,7 @@ impl Savegame {
     }
 
     pub fn get_duration(&self) -> u32 {
-        self.chapters[0].operations.iter().fold(
+        self.operations().fold(
             self.chapters[0].zheader.replay.world_time,
             |duration, operation| match operation {
                 Operation::Sync { time_increment, .. } => duration + time_increment,
