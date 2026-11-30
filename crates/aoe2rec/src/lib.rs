@@ -1,11 +1,14 @@
 pub mod actions;
 pub mod header;
 pub mod minimal;
+mod primitives;
 pub mod summary;
+
+pub use primitives::{Bool, Bool32, DeString, LenString, LenString16, MyNullString};
 
 use binrw::helpers::until_eof;
 use binrw::io::{BufReader, Cursor, SeekFrom, TakeSeekExt};
-use binrw::{binrw, BinReaderExt, BinResult, BinWriterExt, NullString};
+use binrw::{binrw, BinReaderExt, BinResult, BinWriterExt};
 use chrono::{DateTime, Utc};
 use header::{decompress, RecHeader};
 use serde::Serialize;
@@ -207,186 +210,6 @@ pub enum OperationType {
 #[binrw]
 #[derive(Serialize)]
 pub struct SyncOperation {}
-
-#[binrw]
-#[derive(Copy, Clone)]
-pub struct Bool {
-    #[br(map = |x: u8| x == 1)]
-    #[bw(map = |ranked: &bool| match ranked { true => 1u8, false => 0u8})]
-    value: bool,
-}
-
-#[binrw]
-#[derive(Copy, Clone)]
-pub struct Bool32 {
-    #[br(map = |x: u32| x == 1)]
-    #[bw(map = |x: &bool| if *x { 1u32 } else {  0u32})]
-    value: bool,
-}
-
-impl Serialize for Bool32 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_bool(self.value)
-    }
-}
-
-impl From<Bool32> for bool {
-    fn from(val: Bool32) -> Self {
-        val.value
-    }
-}
-
-impl std::fmt::Debug for Bool32 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.value)
-    }
-}
-
-impl std::fmt::Debug for Bool {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.value)
-    }
-}
-
-impl Serialize for Bool {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_bool(self.value)
-    }
-}
-
-impl From<bool> for Bool {
-    fn from(value: bool) -> Self {
-        Bool { value }
-    }
-}
-
-impl From<Bool> for bool {
-    fn from(val: Bool) -> Self {
-        val.value
-    }
-}
-
-#[binrw]
-#[derive(Debug)]
-pub struct LenString {
-    length: u32,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-// TODO: Implement this with a generic?
-#[binrw]
-pub struct LenString16 {
-    length: u16,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-#[binrw]
-#[derive(Clone, Default)]
-pub struct DeString {
-    #[brw(magic = b"\x60\x0A")]
-    #[bw(calc(value.len().try_into().unwrap()))]
-    length: u16,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-impl From<&DeString> for String {
-    fn from(value: &DeString) -> Self {
-        std::string::String::from_utf8_lossy(&value.value).to_string()
-    }
-}
-
-impl From<&String> for DeString {
-    fn from(value: &String) -> Self {
-        Self {
-            value: value.as_bytes().to_vec(),
-        }
-    }
-}
-
-impl From<DeString> for String {
-    fn from(val: DeString) -> Self {
-        std::string::String::from_utf8_lossy(&val.value).to_string()
-    }
-}
-
-#[binrw]
-#[derive(Debug, Clone)]
-pub struct MyNullString {
-    text: NullString,
-}
-
-impl From<String> for MyNullString {
-    fn from(value: String) -> Self {
-        MyNullString { text: value.into() }
-    }
-}
-
-impl From<MyNullString> for String {
-    fn from(val: MyNullString) -> Self {
-        val.text.to_string()
-    }
-}
-
-impl std::fmt::Debug for DeString {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", std::string::String::from_utf8_lossy(&self.value))
-    }
-}
-
-impl Serialize for DeString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl Serialize for LenString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl Serialize for LenString16 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl std::fmt::Debug for LenString16 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", std::string::String::from_utf8_lossy(&self.value))
-    }
-}
-
-impl serde::Serialize for MyNullString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.text);
-        serializer.serialize_str(&strvalue)
-    }
-}
 
 impl Savegame {
     pub fn from_bytes(data: bytes::Bytes) -> Result<Savegame, Box<dyn Error>> {
