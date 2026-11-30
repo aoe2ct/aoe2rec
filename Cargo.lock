@@ -99,7 +99,6 @@ name = "aoe2rec-js"
 version = "0.1.25"
 dependencies = [
  "aoe2rec",
- "bytes",
  "console_error_panic_hook",
  "js-sys",
  "serde-wasm-bindgen",

@@ -11,7 +11,7 @@ mod aoe2rec_py {
     #[pyfunction]
     #[pyo3(signature = (data: "bytes") -> "Any")]
     fn parse_rec(py: Python<'_>, data: Vec<u8>) -> PyResult<Bound<'_, PyAny>> {
-        let rec = aoe2rec::Savegame::from_bytes(data.into()).unwrap();
+        let rec = aoe2rec::Savegame::from_slice(&data).unwrap();
         let pyrec = pythonize(py, &rec).unwrap();
         Ok(pyrec)
     }
@@ -24,7 +24,7 @@ mod aoe2rec_py {
     impl Savegame {
         #[new]
         fn from_bytes(data: Vec<u8>) -> PyResult<Self> {
-            let savegame = Arc::new(aoe2rec::Savegame::from_bytes(data.into()).unwrap());
+            let savegame = Arc::new(aoe2rec::Savegame::from_slice(&data).unwrap());
             Ok(Savegame { rec_info: savegame })
         }
         #[getter]
