@@ -389,16 +389,19 @@ impl serde::Serialize for MyNullString {
 }
 
 impl Savegame {
+    pub fn from_reader<R: std::io::Read + std::io::Seek>(
+        mut reader: R,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Ok(reader.read_le()?)
+    }
+    pub fn from_slice(data: &[u8]) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader(Cursor::new(data))
+    }
     pub fn from_bytes(data: bytes::Bytes) -> Result<Savegame, Box<dyn Error>> {
-        let mut breader = BufReader::new(Cursor::new(data));
-        let savegame: Savegame = breader.read_le()?;
-        Ok(savegame)
+        Self::from_slice(&data)
     }
     pub fn from_file(path: &std::path::Path) -> Result<Savegame, Box<dyn Error>> {
-        let file = File::open(path)?;
-        let mut reader = BufReader::new(file);
-        let savegame: Savegame = reader.read_le()?;
-        Ok(savegame)
+        Self::from_reader(BufReader::new(File::open(path)?))
     }
 
     pub fn get_duration(&self) -> u32 {
