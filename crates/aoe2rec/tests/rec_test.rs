@@ -20,3 +20,11 @@ fn it_parses_recs_with_version_64_3() {
     let player1 = &savegame.chapters[0].zheader.game_settings.players[0];
     assert_eq!(String::from(player1.name.clone()), "Beargwyn");
 }
+
+#[test]
+fn it_sums_duration_across_all_chapters() {
+    let path = std::path::PathBuf::from("Fallingstar_vs_Eden_multichapter.aoe2record");
+    let savegame = Savegame::from_file(&path).unwrap();
+    assert_eq!(savegame.chapters.len(), 9);
+    assert_eq!(savegame.get_duration(), 2692367);
+}
