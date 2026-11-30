@@ -5,7 +5,7 @@ use serde::Serialize;
 #[derive(Copy, Clone)]
 pub struct Bool {
     #[br(map = |x: u8| x == 1)]
-    #[bw(map = |ranked: &bool| match ranked { true => 1u8, false => 0u8})]
+    #[bw(map = |x: &bool| u8::from(*x))]
     value: bool,
 }
 

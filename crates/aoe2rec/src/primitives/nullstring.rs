@@ -3,18 +3,20 @@ use binrw::{binrw, NullString};
 #[binrw]
 #[derive(Debug, Clone)]
 pub struct MyNullString {
-    text: NullString,
+    #[br(try_map = |s: NullString| String::from_utf8(s.0))]
+    #[bw(map = |s| NullString::from(s.as_str()))]
+    value: String,
 }
 
 impl From<String> for MyNullString {
     fn from(value: String) -> Self {
-        MyNullString { text: value.into() }
+        MyNullString { value }
     }
 }
 
 impl From<MyNullString> for String {
-    fn from(val: MyNullString) -> Self {
-        val.text.to_string()
+    fn from(value: MyNullString) -> Self {
+        value.value
     }
 }
 
@@ -23,7 +25,6 @@ impl serde::Serialize for MyNullString {
     where
         S: serde::Serializer,
     {
-        let strvalue = std::string::String::from_utf8_lossy(&self.text);
-        serializer.serialize_str(&strvalue)
+        serializer.serialize_str(&self.value)
     }
 }
