@@ -5,15 +5,14 @@ use crate::{
     read_strings_of_length, write_len_and_string, Bool, DeString, LenString16, MyNullString,
 };
 use ai::{AIFile, AIInfo};
-use binrw::io::{BufReader, Cursor};
+use binrw::io::{BufReader, NoSeek};
 use binrw::{binrw, BinReaderExt};
 use map::MapInfo;
 use serde::Serialize;
 
 pub fn decompress(header_data: Vec<u8>) -> RecHeader {
-    let (header, _) = yazi::decompress(&header_data, yazi::Format::Raw).unwrap();
-    let mut hreader = BufReader::new(Cursor::new(header));
-    hreader.read_le().unwrap()
+    let reader = flate2::read::DeflateDecoder::new(&header_data[..]);
+    BufReader::new(NoSeek::new(reader)).read_le().unwrap()
 }
 
 #[binrw]
