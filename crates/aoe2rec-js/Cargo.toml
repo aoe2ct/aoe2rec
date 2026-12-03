@@ -5,7 +5,7 @@ authors = ["Stéphane Bisinger <stephane@sbisinger.ch>"]
 description = "WASM version of aoe2rec to parse Age of Empires II: Definitive Edition recorded games in the browser"
 license = "MIT"
 edition = "2021"
-repository = "git+https://github.com/aoe2ct/aoe2rec.git"
+repository = "https://github.com/aoe2ct/aoe2rec"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -20,15 +20,6 @@ console_error_panic_hook = { version = "0.1.7", optional = true }
 js-sys = "0.3.76"
 serde-wasm-bindgen = "0.6.5"
 wasm-bindgen = "0.2.84"
-web-sys = { version = "0.3.76", features = [
-  "Event",
-  "EventTarget",
-  "File",
-  "FileList",
-  "FileReader",
-  "HtmlInputElement",
-  "ProgressEvent",
-] }
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3.34"
