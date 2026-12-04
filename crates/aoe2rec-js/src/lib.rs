@@ -1,6 +1,6 @@
 mod utils;
 
-use aoe2rec::Savegame;
+use aoe2rec::{ParseOptions, Savegame};
 use bytes::Bytes;
 
 use js_sys::Uint8Array;
@@ -14,21 +14,29 @@ extern "C" {
 }
 
 #[wasm_bindgen]
-pub fn parse_rec(buffer: js_sys::ArrayBuffer) -> JsValue {
+pub fn parse_rec(
+    buffer: js_sys::ArrayBuffer,
+    keep_unknown_actions: Option<bool>,
+) -> Result<JsValue, JsError> {
     utils::set_panic_hook();
 
     let input_rec = Uint8Array::new(&buffer).to_vec();
-    let rec = Savegame::from_bytes(Bytes::from(input_rec)).unwrap();
-    serde_wasm_bindgen::to_value(&rec).unwrap()
+    let options = ParseOptions {
+        keep_unknown_actions: keep_unknown_actions.unwrap_or(false),
+    };
+    let rec = Savegame::from_bytes_with_options(Bytes::from(input_rec), options)
+        .map_err(|error| JsError::new(&error.to_string()))?;
+    Ok(serde_wasm_bindgen::to_value(&rec)?)
 }
 
 #[wasm_bindgen]
-pub fn parse_rec_summary(buffer: js_sys::ArrayBuffer) -> SavegameSummary {
+pub fn parse_rec_summary(buffer: js_sys::ArrayBuffer) -> Result<SavegameSummary, JsError> {
     utils::set_panic_hook();
 
     let input_rec = Uint8Array::new(&buffer).to_vec();
-    let rec = Savegame::from_bytes(Bytes::from(input_rec)).unwrap();
-    SavegameSummary::from(rec.get_summary())
+    let rec = Savegame::from_bytes(Bytes::from(input_rec))
+        .map_err(|error| JsError::new(&error.to_string()))?;
+    Ok(SavegameSummary::from(rec.get_summary()))
 }
 
 #[wasm_bindgen(getter_with_clone)]

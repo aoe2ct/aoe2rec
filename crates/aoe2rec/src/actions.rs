@@ -1,11 +1,11 @@
 use binrw::binrw;
 use serde::Serialize;
 
-use crate::Bool;
+use crate::{Bool, ParseOptions};
 
 #[binrw]
 #[derive(Serialize, Debug)]
-#[br(import(length: u32, major: u16))]
+#[br(import { length: u32, major: u16, options: ParseOptions = ParseOptions::default() })]
 pub enum ActionData {
     #[br(magic = 0u8)]
     Interact {
@@ -454,8 +454,8 @@ pub enum ActionData {
         #[br(count = length - 1 - 3)]
         data: Vec<u8>,
     },
-    /// Any action this parser does not know (a new id, or a known id with a layout it does not describe): kept
-    /// as raw bytes, its length being known, instead of failing the whole replay.
+    /// A length-delimited action the parser could not decode when raw-action recovery was enabled.
+    #[br(pre_assert(options.keep_unknown_actions && length > 0))]
     Unknown {
         id: u8,
         #[br(count = length - 1)]
