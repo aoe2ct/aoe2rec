@@ -1,7 +1,6 @@
 mod utils;
 
 use aoe2rec::{ParseOptions, Savegame};
-use bytes::Bytes;
 
 use js_sys::Uint8Array;
 use wasm_bindgen::prelude::*;
@@ -24,7 +23,7 @@ pub fn parse_rec(
     let options = ParseOptions {
         keep_unknown_actions: keep_unknown_actions.unwrap_or(false),
     };
-    let rec = Savegame::from_bytes_with_options(Bytes::from(input_rec), options)
+    let rec = Savegame::from_slice_with_options(&input_rec, options)
         .map_err(|error| JsError::new(&error.to_string()))?;
     Ok(serde_wasm_bindgen::to_value(&rec)?)
 }
@@ -34,8 +33,7 @@ pub fn parse_rec_summary(buffer: js_sys::ArrayBuffer) -> Result<SavegameSummary,
     utils::set_panic_hook();
 
     let input_rec = Uint8Array::new(&buffer).to_vec();
-    let rec = Savegame::from_bytes(Bytes::from(input_rec))
-        .map_err(|error| JsError::new(&error.to_string()))?;
+    let rec = Savegame::from_slice(&input_rec).map_err(|error| JsError::new(&error.to_string()))?;
     Ok(SavegameSummary::from(rec.get_summary()))
 }
 

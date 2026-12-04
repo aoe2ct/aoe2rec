@@ -1,11 +1,16 @@
 pub mod actions;
 pub mod header;
 pub mod minimal;
+mod primitives;
 pub mod summary;
+
+pub use primitives::{
+    Bool, Bool32, DeString, LenPrefixedString, LenString, LenString16, LengthPrefix, MyNullString,
+};
 
 use binrw::helpers::until_eof;
 use binrw::io::{BufReader, Cursor, SeekFrom, TakeSeekExt};
-use binrw::{args, binrw, BinReaderExt, BinResult, BinWriterExt, NullString};
+use binrw::{args, binrw, BinReaderExt, BinResult, BinWriterExt};
 use chrono::{DateTime, Utc};
 use header::{decompress, RecHeader};
 use serde::Serialize;
@@ -217,213 +222,55 @@ pub enum OperationType {
 #[derive(Serialize)]
 pub struct SyncOperation {}
 
-#[binrw]
-#[derive(Copy, Clone)]
-pub struct Bool {
-    #[br(map = |x: u8| x == 1)]
-    #[bw(map = |ranked: &bool| match ranked { true => 1u8, false => 0u8})]
-    value: bool,
-}
-
-#[binrw]
-#[derive(Copy, Clone)]
-pub struct Bool32 {
-    #[br(map = |x: u32| x == 1)]
-    #[bw(map = |x: &bool| if *x { 1u32 } else {  0u32})]
-    value: bool,
-}
-
-impl Serialize for Bool32 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_bool(self.value)
-    }
-}
-
-impl From<Bool32> for bool {
-    fn from(val: Bool32) -> Self {
-        val.value
-    }
-}
-
-impl std::fmt::Debug for Bool32 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.value)
-    }
-}
-
-impl std::fmt::Debug for Bool {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.value)
-    }
-}
-
-impl Serialize for Bool {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        serializer.serialize_bool(self.value)
-    }
-}
-
-impl From<bool> for Bool {
-    fn from(value: bool) -> Self {
-        Bool { value }
-    }
-}
-
-impl From<Bool> for bool {
-    fn from(val: Bool) -> Self {
-        val.value
-    }
-}
-
-#[binrw]
-#[derive(Debug)]
-pub struct LenString {
-    length: u32,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-// TODO: Implement this with a generic?
-#[binrw]
-pub struct LenString16 {
-    length: u16,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-#[binrw]
-#[derive(Clone, Default)]
-pub struct DeString {
-    #[brw(magic = b"\x60\x0A")]
-    #[bw(calc(value.len().try_into().unwrap()))]
-    length: u16,
-    #[br(count = length)]
-    value: Vec<u8>,
-}
-
-impl From<&DeString> for String {
-    fn from(value: &DeString) -> Self {
-        std::string::String::from_utf8_lossy(&value.value).to_string()
-    }
-}
-
-impl From<&String> for DeString {
-    fn from(value: &String) -> Self {
-        Self {
-            value: value.as_bytes().to_vec(),
-        }
-    }
-}
-
-impl From<DeString> for String {
-    fn from(val: DeString) -> Self {
-        std::string::String::from_utf8_lossy(&val.value).to_string()
-    }
-}
-
-#[binrw]
-#[derive(Debug, Clone)]
-pub struct MyNullString {
-    text: NullString,
-}
-
-impl From<String> for MyNullString {
-    fn from(value: String) -> Self {
-        MyNullString { text: value.into() }
-    }
-}
-
-impl From<MyNullString> for String {
-    fn from(val: MyNullString) -> Self {
-        val.text.to_string()
-    }
-}
-
-impl std::fmt::Debug for DeString {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", std::string::String::from_utf8_lossy(&self.value))
-    }
-}
-
-impl Serialize for DeString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl Serialize for LenString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl Serialize for LenString16 {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.value);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
-impl std::fmt::Debug for LenString16 {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", std::string::String::from_utf8_lossy(&self.value))
-    }
-}
-
-impl serde::Serialize for MyNullString {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: serde::Serializer,
-    {
-        let strvalue = std::string::String::from_utf8_lossy(&self.text);
-        serializer.serialize_str(&strvalue)
-    }
-}
-
 impl Savegame {
+    pub fn from_reader<R: std::io::Read + std::io::Seek>(
+        reader: R,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader_with_options(reader, ParseOptions::default())
+    }
+
+    pub fn from_reader_with_options<R: std::io::Read + std::io::Seek>(
+        mut reader: R,
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Ok(reader.read_le_args::<Savegame>(args! { options })?)
+    }
+
+    pub fn from_slice(data: &[u8]) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader(Cursor::new(data))
+    }
+
+    pub fn from_slice_with_options(
+        data: &[u8],
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader_with_options(Cursor::new(data), options)
+    }
+
     pub fn from_bytes(data: bytes::Bytes) -> Result<Savegame, Box<dyn Error>> {
-        Self::from_bytes_with_options(data, ParseOptions::default())
+        Self::from_slice(&data)
     }
 
     pub fn from_bytes_with_options(
         data: bytes::Bytes,
         options: ParseOptions,
     ) -> Result<Savegame, Box<dyn Error>> {
-        let mut reader = BufReader::new(Cursor::new(data));
-        Ok(reader.read_le_args::<Savegame>(args! { options })?)
+        Self::from_slice_with_options(&data, options)
     }
 
     pub fn from_file(path: &std::path::Path) -> Result<Savegame, Box<dyn Error>> {
-        Self::from_file_with_options(path, ParseOptions::default())
+        Self::from_reader(BufReader::new(File::open(path)?))
     }
 
     pub fn from_file_with_options(
         path: &std::path::Path,
         options: ParseOptions,
     ) -> Result<Savegame, Box<dyn Error>> {
-        let mut reader = BufReader::new(File::open(path)?);
-        Ok(reader.read_le_args::<Savegame>(args! { options })?)
+        Self::from_reader_with_options(BufReader::new(File::open(path)?), options)
     }
 
     pub fn get_duration(&self) -> u32 {
-        self.chapters[0].operations.iter().fold(
+        self.operations().fold(
             self.chapters[0].zheader.replay.world_time,
             |duration, operation| match operation {
                 Operation::Sync { time_increment, .. } => duration + time_increment,

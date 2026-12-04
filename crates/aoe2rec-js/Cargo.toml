@@ -1,18 +1,17 @@
 [package]
 name = "aoe2rec-js"
-version = "0.1.25"
+version = "0.1.26"
 authors = ["Stéphane Bisinger <stephane@sbisinger.ch>"]
 description = "WASM version of aoe2rec to parse Age of Empires II: Definitive Edition recorded games in the browser"
 license = "MIT"
 edition = "2021"
-repository = "git+https://github.com/aoe2ct/aoe2rec.git"
+repository = "https://github.com/aoe2ct/aoe2rec"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-aoe2rec = { path = "../aoe2rec", version = "0.10.2" }
-bytes = { version = "1.9.0", features = ["std"] }
+aoe2rec = { path = "../aoe2rec", version = "0.11.0" }
 # The `console_error_panic_hook` crate provides better debugging of panics by
 # logging them with `console.error`. This is great for development, but requires
 # all the `std::fmt` and `std::panicking` infrastructure, so isn't great for
@@ -21,15 +20,6 @@ console_error_panic_hook = { version = "0.1.7", optional = true }
 js-sys = "0.3.76"
 serde-wasm-bindgen = "0.6.5"
 wasm-bindgen = "0.2.84"
-web-sys = { version = "0.3.76", features = [
-  "Event",
-  "EventTarget",
-  "File",
-  "FileList",
-  "FileReader",
-  "HtmlInputElement",
-  "ProgressEvent",
-] }
 
 [dev-dependencies]
 wasm-bindgen-test = "0.3.34"

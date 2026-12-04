@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0](https://github.com/aoe2ct/aoe2rec/compare/aoe2rec-v0.10.2...aoe2rec-v0.11.0) - 2026-12-03
+
+### Other
+
+- Store String in string primitives
+- Move primitives into separate module
+- Add Savegame::from_reader and from_slice
+- Use flate2 to decompress chapter headers
+- Add parse benchmark
+- Fix get_duration for multichapter recs
+
 ## [0.10.2](https://github.com/aoe2ct/aoe2rec/compare/aoe2rec-v0.10.1...aoe2rec-v0.10.2) - 2026-10-01
 
 ### Other

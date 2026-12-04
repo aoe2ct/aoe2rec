@@ -10,9 +10,9 @@ mod aoe2rec_py {
     use pyo3::{pyclass, pyfunction, pymethods, Bound, PyAny, PyResult, Python};
     use pythonize::pythonize;
 
-    fn read_savegame(data: Vec<u8>, keep_unknown_actions: bool) -> PyResult<aoe2rec::Savegame> {
-        aoe2rec::Savegame::from_bytes_with_options(
-            data.into(),
+    fn read_savegame(data: &[u8], keep_unknown_actions: bool) -> PyResult<aoe2rec::Savegame> {
+        aoe2rec::Savegame::from_slice_with_options(
+            data,
             ParseOptions {
                 keep_unknown_actions,
             },
@@ -27,7 +27,7 @@ mod aoe2rec_py {
         data: Vec<u8>,
         keep_unknown_actions: bool,
     ) -> PyResult<Bound<'_, PyAny>> {
-        let rec = read_savegame(data, keep_unknown_actions)?;
+        let rec = read_savegame(&data, keep_unknown_actions)?;
         Ok(pythonize(py, &rec)?)
     }
 
@@ -40,7 +40,7 @@ mod aoe2rec_py {
         #[new]
         #[pyo3(signature = (data, *, keep_unknown_actions = false))]
         fn from_bytes(data: Vec<u8>, keep_unknown_actions: bool) -> PyResult<Self> {
-            let savegame = Arc::new(read_savegame(data, keep_unknown_actions)?);
+            let savegame = Arc::new(read_savegame(&data, keep_unknown_actions)?);
             Ok(Savegame { rec_info: savegame })
         }
         #[getter]
