@@ -4,16 +4,31 @@ use pyo3::prelude::*;
 mod aoe2rec_py {
     use std::sync::Arc;
 
+    use aoe2rec::ParseOptions;
     use chrono::{DateTime, Utc};
+    use pyo3::exceptions::PyValueError;
     use pyo3::{pyclass, pyfunction, pymethods, Bound, PyAny, PyResult, Python};
     use pythonize::pythonize;
 
+    fn read_savegame(data: &[u8], keep_unknown_actions: bool) -> PyResult<aoe2rec::Savegame> {
+        aoe2rec::Savegame::from_slice_with_options(
+            data,
+            ParseOptions {
+                keep_unknown_actions,
+            },
+        )
+        .map_err(|error| PyValueError::new_err(error.to_string()))
+    }
+
     #[pyfunction]
-    #[pyo3(signature = (data: "bytes") -> "Any")]
-    fn parse_rec(py: Python<'_>, data: Vec<u8>) -> PyResult<Bound<'_, PyAny>> {
-        let rec = aoe2rec::Savegame::from_slice(&data).unwrap();
-        let pyrec = pythonize(py, &rec).unwrap();
-        Ok(pyrec)
+    #[pyo3(signature = (data: "bytes", *, keep_unknown_actions = false) -> "Any")]
+    fn parse_rec(
+        py: Python<'_>,
+        data: Vec<u8>,
+        keep_unknown_actions: bool,
+    ) -> PyResult<Bound<'_, PyAny>> {
+        let rec = read_savegame(&data, keep_unknown_actions)?;
+        Ok(pythonize(py, &rec)?)
     }
 
     #[pyclass]
@@ -23,8 +38,9 @@ mod aoe2rec_py {
     #[pymethods]
     impl Savegame {
         #[new]
-        fn from_bytes(data: Vec<u8>) -> PyResult<Self> {
-            let savegame = Arc::new(aoe2rec::Savegame::from_slice(&data).unwrap());
+        #[pyo3(signature = (data, *, keep_unknown_actions = false))]
+        fn from_bytes(data: Vec<u8>, keep_unknown_actions: bool) -> PyResult<Self> {
+            let savegame = Arc::new(read_savegame(&data, keep_unknown_actions)?);
             Ok(Savegame { rec_info: savegame })
         }
         #[getter]

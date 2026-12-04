@@ -10,7 +10,7 @@ pub use primitives::{
 
 use binrw::helpers::until_eof;
 use binrw::io::{BufReader, Cursor, SeekFrom, TakeSeekExt};
-use binrw::{binrw, BinReaderExt, BinResult, BinWriterExt};
+use binrw::{args, binrw, BinReaderExt, BinResult, BinWriterExt};
 use chrono::{DateTime, Utc};
 use header::{decompress, RecHeader};
 use serde::Serialize;
@@ -20,11 +20,19 @@ use summary::GameTeam;
 
 use crate::header::Player;
 
+/// Controls how the parser handles unsupported action payloads.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ParseOptions {
+    /// Recover the raw payload of a length-delimited action the parser cannot decode.
+    /// Disabled by default so missing support produces a parse error.
+    pub keep_unknown_actions: bool,
+}
+
 #[binrw]
 #[derive(Serialize)]
-#[br(stream = s)]
+#[br(import { options: ParseOptions = ParseOptions::default() })]
 pub struct Savegame {
-    #[br(parse_with=until_eof)]
+    #[br(parse_with = until_eof, args { options })]
     pub chapters: Vec<Chapter>,
 }
 
@@ -66,7 +74,7 @@ fn chapter_size(current_offset: u64, next_offset: u64) -> u64 {
 
 #[binrw]
 #[derive(Serialize)]
-#[br(stream = s)]
+#[br(stream = s, import { options: ParseOptions = ParseOptions::default() })]
 pub struct Chapter {
     pub header_end: u32,
     #[br(calc=<u64>::from(header_end) - s.stream_position().unwrap())]
@@ -80,7 +88,7 @@ pub struct Chapter {
     #[bw(ignore)]
     current_address: u64,
     #[br(map_stream = |r| r.take_seek(chapter_size(current_address, next_chapter_address as u64)))]
-    #[br(parse_with = until_eof, args(zheader.version_major))]
+    #[br(parse_with = until_eof, args { major: zheader.version_major, options })]
     pub operations: Vec<Operation>,
 }
 
@@ -98,13 +106,14 @@ pub struct ChapterData {
 
 #[binrw]
 #[derive(Serialize, Debug)]
-#[br(import(major: u16))]
+#[br(import { major: u16, options: ParseOptions = ParseOptions::default() })]
 #[allow(clippy::large_enum_variant)]
 pub enum Operation {
     #[br(magic = 1u32)]
     Action {
+        #[br(assert(length > 0, "action is missing its ID"))]
         length: u32,
-        #[br(pad_size_to = length, args(length, major))]
+        #[br(pad_size_to = length, map_stream = |reader| reader.take_seek(length.into()), args { length, major, options })]
         action_data: actions::ActionData,
         world_time: u32,
     },
@@ -215,18 +224,49 @@ pub struct SyncOperation {}
 
 impl Savegame {
     pub fn from_reader<R: std::io::Read + std::io::Seek>(
-        mut reader: R,
+        reader: R,
     ) -> Result<Savegame, Box<dyn Error>> {
-        Ok(reader.read_le()?)
+        Self::from_reader_with_options(reader, ParseOptions::default())
     }
+
+    pub fn from_reader_with_options<R: std::io::Read + std::io::Seek>(
+        mut reader: R,
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Ok(reader.read_le_args::<Savegame>(args! { options })?)
+    }
+
     pub fn from_slice(data: &[u8]) -> Result<Savegame, Box<dyn Error>> {
         Self::from_reader(Cursor::new(data))
     }
+
+    pub fn from_slice_with_options(
+        data: &[u8],
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader_with_options(Cursor::new(data), options)
+    }
+
     pub fn from_bytes(data: bytes::Bytes) -> Result<Savegame, Box<dyn Error>> {
         Self::from_slice(&data)
     }
+
+    pub fn from_bytes_with_options(
+        data: bytes::Bytes,
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_slice_with_options(&data, options)
+    }
+
     pub fn from_file(path: &std::path::Path) -> Result<Savegame, Box<dyn Error>> {
         Self::from_reader(BufReader::new(File::open(path)?))
+    }
+
+    pub fn from_file_with_options(
+        path: &std::path::Path,
+        options: ParseOptions,
+    ) -> Result<Savegame, Box<dyn Error>> {
+        Self::from_reader_with_options(BufReader::new(File::open(path)?), options)
     }
 
     pub fn get_duration(&self) -> u32 {

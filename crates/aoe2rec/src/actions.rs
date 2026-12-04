@@ -1,11 +1,11 @@
 use binrw::binrw;
 use serde::Serialize;
 
-use crate::Bool;
+use crate::{Bool, ParseOptions};
 
 #[binrw]
 #[derive(Serialize, Debug)]
-#[br(import(length: u32, major: u16))]
+#[br(import { length: u32, major: u16, options: ParseOptions = ParseOptions::default() })]
 pub enum ActionData {
     #[br(magic = 0u8)]
     Interact {
@@ -452,6 +452,13 @@ pub enum ActionData {
         player_id: u8,
         action_length: u16,
         #[br(count = length - 1 - 3)]
+        data: Vec<u8>,
+    },
+    /// A length-delimited action the parser could not decode when raw-action recovery was enabled.
+    #[br(pre_assert(options.keep_unknown_actions && length > 0))]
+    Unknown {
+        id: u8,
+        #[br(count = length - 1)]
         data: Vec<u8>,
     },
 }
